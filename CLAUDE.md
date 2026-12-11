@@ -26,7 +26,7 @@ pip install -r requirements.txt
 Grant Terminal (or Claude Code's shell) Accessibility permission:
 System Settings → Privacy & Security → Accessibility → add Terminal / your IDE.
 
-## Structure — unified "Creator Studio" MCP (34 tools)
+## Structure — unified "Creator Studio" MCP (35 tools)
 
 | File | Purpose |
 |------|---------|
@@ -36,7 +36,7 @@ System Settings → Privacy & Security → Accessibility → add Terminal / your
 | `tools/transport.py` | play, stop, record, rewind, go_to_start, fast_forward |
 | `tools/project.py` | get_current_project, open_project (validates path), save, new_project |
 | `tools/utility.py` | undo, redo, navigate_menu, get_status |
-| `tools/session.py` | get_tempo (with .logicx fallback), get_key, get_bar_position — return structured dicts |
+| `tools/session.py` | get_tempo (with .logicx fallback), set_tempo (background AX, no activate), get_key, get_bar_position — return structured dicts |
 | `tools/tracks.py` | list_tracks, add_track, mute, solo *(best-effort UI scripting)* |
 | `tools/bounce.py` | bounce *(best-effort)*, export |
 | `tools/pipeline.py` | download, separate_stems, chop_vocals, run_full — wraps `music-core.sh` |

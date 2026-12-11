@@ -358,3 +358,14 @@ def test_key_script_reads_key_popup():
 def test_control_bar_script_uses_tell_proc():
     s = session._control_bar_read_script("slider", 'whose description is "Tempo"')
     assert executor.TELL_PROC in s
+
+
+def test_set_tempo_script_is_background_ax_only():
+    s = session._set_tempo_script(97)
+    assert "set target to 97" in s
+    assert 'description is "Transport Display"' in s
+    assert 'description is "Tempo"' in s
+    assert executor.TELL_PROC in s
+    assert "activate" not in s
+    assert "keystroke" not in s
+    assert "key code" not in s

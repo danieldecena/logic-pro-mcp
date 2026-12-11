@@ -102,6 +102,61 @@ _KEY_SCRIPT = _control_bar_read_script(
 )
 
 
+def _set_tempo_script(bpm: int) -> str:
+    """Build an AppleScript that steps the transport Tempo slider to `bpm`.
+
+    Pure, so it can be unit-tested. Logic 12's Control Bar is an AXToolbar and
+    tempo is a slider inside its "Transport Display" group. The slider ignores
+    the value written to it: every AXValue write moves tempo exactly 1 BPM
+    toward the written value, and AXIncrement/AXDecrement move it 10. So the
+    script steps by tens, then by ones, re-reading after each step. All of it
+    is background AX, so Logic is never activated (spike 2026-12-10). Returns
+    the final value as a string, or "" if the slider is not found. The step
+    cap stops a slider that has stopped responding from looping forever.
+    """
+    return f"""
+tell application "System Events"
+    {executor.TELL_PROC}
+        set s to missing value
+        try
+            set tb to first UI element of window 1 whose role is "AXToolbar"
+            repeat with g in groups of tb
+                try
+                    set td to (first group of g whose description is "Transport Display")
+                    set s to (first slider of td whose description is "Tempo")
+                    exit repeat
+                end try
+            end repeat
+        end try
+        if s is missing value then return ""
+        set target to {bpm}
+        set stepsLeft to 120
+        set cur to (value of s) as integer
+        repeat while (target - cur) >= 10 and stepsLeft > 0
+            perform action "AXIncrement" of s
+            set cur to (value of s) as integer
+            set stepsLeft to stepsLeft - 1
+        end repeat
+        repeat while (cur - target) >= 10 and stepsLeft > 0
+            perform action "AXDecrement" of s
+            set cur to (value of s) as integer
+            set stepsLeft to stepsLeft - 1
+        end repeat
+        repeat while cur is not target and stepsLeft > 0
+            if target > cur then
+                set value of s to (cur + 1)
+            else
+                set value of s to (cur - 1)
+            end if
+            set cur to (value of s) as integer
+            set stepsLeft to stepsLeft - 1
+        end repeat
+        return (value of s) as string
+    end tell
+end tell
+"""
+
+
 def _get_fields() -> list[str]:
     try:
         raw = executor.run_applescript(_FIELD_SCRIPT)
@@ -146,6 +201,27 @@ def register_session_tools(mcp: FastMCP) -> None:
                 "Logic Pro is not running and no readable .logicx tempo found"
             )
         raise ToolError("Tempo field not found in transport bar")
+
+    @mcp.tool()
+    def logic_set_tempo(bpm: int) -> dict:
+        """Set the project tempo in Logic Pro's transport bar, without bringing Logic to the front.
+
+        Whole BPM only (20-400): the transport slider moves in 1-BPM steps.
+        Returns {bpm, committed, source}; committed is True when the value read
+        back after the set equals the requested bpm.
+        """
+        if not 20 <= bpm <= 400:
+            raise ToolError("bpm must be a whole number from 20 to 400")
+        if not executor.logic_is_running():
+            raise ToolError("Logic Pro is not running")
+        try:
+            raw = executor.run_applescript(_set_tempo_script(bpm), timeout=60)
+        except executor.NoProjectWindowError:
+            raise ToolError("No project open")
+        got = _bpm_in_range(raw.strip())
+        if got is None:
+            raise ToolError("Tempo slider not found in transport bar")
+        return {"bpm": got, "committed": got == bpm, "source": "transport"}
 
     @mcp.tool()
     def logic_get_key() -> dict:

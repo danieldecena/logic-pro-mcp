@@ -1,7 +1,7 @@
 # Invisible `logic_set_tempo` + live commit-path spike
 
 Date: 2026-07-23
-Status: design approved, spike pending (run after a reboot clears the VD tilt)
+Status: spike run 2026-12-10; invisible set wins via stepping (see Result)
 
 ## Goal
 
@@ -121,3 +121,41 @@ Park Logic off-screen, set a distinct tempo via the new tool, read it back
 matching, `vdisplay shot` confirms the window off-screen, and the **main screen is
 untouched** (frontmost unchanged before/after the set). If the gate fails, the DoD
 is the reads-only proof plus a documented negative finding.
+
+## Result (2026-12-10)
+
+Run on a fresh empty project ("Untitled 5", created by Logic at launch) parked
+on the virtual display. The spec's premise was stale: in Logic 12 the Control
+Bar is an `AXToolbar`, and tempo is an `AXSlider` (description "Tempo") inside
+its "Transport Display" group. There is no tempo text field, so
+`build.py::_set_tempo` and the old Control Bar read path find nothing.
+
+| Variant | Read-back | Frontmost |
+|---|---|---|
+| 1 set value alone (120 -> "121") | 121 | unchanged |
+| 2 set value + AXConfirm (121 -> "122") | 122 | unchanged |
+| AXIncrement x3 (122) | 152 | unchanged |
+| 3 activate + set + keystroke return | not run | - |
+
+Variants 1 and 2 looked like wins but were a coincidence of targets 1 BPM
+apart. Follow-up writes (98.5, 120, 133, 133.5, the raw `AXValue` attribute as
+number and string, focus-then-set) each moved tempo exactly **1 BPM toward the
+written value**, whatever it was. AXConfirm changes nothing. AXIncrement and
+AXDecrement move 10.
+
+Winner: step to the target, tens by Increment/Decrement and ones by value
+writes, re-reading after each step. Targets 98, 173, 20, 400 and 120 all landed
+exactly in 1-4 s, shown in the transport display on the VD and read back by AX,
+with Logic never frontmost. Whole BPM only; fractional tempos are out of reach
+this way. Undo history shows nothing for these changes ("Can't Undo").
+
+Variant 3 (the bleed control) was skipped: the user was working on the main
+screen and it would have activated Logic and sent Return. Its bleed follows
+from `activate` and is not in question.
+
+Wired as `logic_set_tempo(bpm: int)` in `tools/session.py`; end-to-end through
+an MCP client: 87 and 120 committed, independent read matched, frontmost
+unchanged, 19 and 401 rejected.
+
+Not fixed here: `logic_get_tempo` and `logic_get_key` still target the old
+Control Bar group and read empty on Logic 12.
