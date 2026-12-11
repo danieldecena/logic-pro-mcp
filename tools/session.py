@@ -73,21 +73,35 @@ end tell
 _POS_RE = re.compile(r"^\d+\s+\d+\s+\d+\s+\d+$")
 
 
-def _control_bar_read_script(kind: str, selector: str) -> str:
-    """Build an AppleScript that reads one Control Bar element's value.
+_FIND_TRANSPORT_DISPLAY = """
+        set td to missing value
+        try
+            set tb to first UI element of window 1 whose role is "AXToolbar"
+            repeat with g in groups of tb
+                try
+                    set td to (first group of g whose description is "Transport Display")
+                    exit repeat
+                end try
+            end repeat
+        end try
+"""
 
-    Pure (no side effects) so it can be unit-tested. `kind` is the element role
-    word ("slider" or "pop up button"); `selector` is the trailing clause that
-    picks it (e.g. 'whose description is "Tempo"'). Scopes straight to the inner
-    Control Bar group — no `entire contents` full-tree walk, which times out on
-    Logic — and returns the element's value as a string, or "" if it is absent.
+
+def _transport_read_script(kind: str, selector: str) -> str:
+    """Build an AppleScript that reads one Transport Display element's value.
+
+    Pure, so it can be unit-tested. Logic 12's Control Bar is an AXToolbar;
+    tempo (slider "Tempo") and key (pop up button "Key Signature") sit in its
+    "Transport Display" group, found the same way `_set_tempo_script` finds it.
+    Background AX only. Returns the value as a string, or "" if it is absent.
     """
     return f"""
 tell application "System Events"
     {executor.TELL_PROC}
+{_FIND_TRANSPORT_DISPLAY}
+        if td is missing value then return ""
         try
-            set icb to first group of (first group of window 1 whose description is "Control Bar") whose description is "Control Bar"
-            return (value of (first {kind} of icb {selector})) as string
+            return (value of (first {kind} of td {selector})) as string
         on error
             return ""
         end try
@@ -96,8 +110,8 @@ end tell
 """
 
 
-_TEMPO_SCRIPT = _control_bar_read_script("slider", 'whose description is "Tempo"')
-_KEY_SCRIPT = _control_bar_read_script(
+_TEMPO_SCRIPT = _transport_read_script("slider", 'whose description is "Tempo"')
+_KEY_SCRIPT = _transport_read_script(
     "pop up button", 'whose description is "Key Signature"'
 )
 
@@ -117,16 +131,11 @@ def _set_tempo_script(bpm: int) -> str:
     return f"""
 tell application "System Events"
     {executor.TELL_PROC}
+{_FIND_TRANSPORT_DISPLAY}
+        if td is missing value then return ""
         set s to missing value
         try
-            set tb to first UI element of window 1 whose role is "AXToolbar"
-            repeat with g in groups of tb
-                try
-                    set td to (first group of g whose description is "Transport Display")
-                    set s to (first slider of td whose description is "Tempo")
-                    exit repeat
-                end try
-            end repeat
+            set s to (first slider of td whose description is "Tempo")
         end try
         if s is missing value then return ""
         set target to {bpm}
@@ -179,7 +188,7 @@ def register_session_tools(mcp: FastMCP) -> None:
     def logic_get_tempo() -> dict:
         """Return the current project BPM from Logic Pro's transport bar.
 
-        Reads the tempo AXSlider in the Control Bar (scoped, no full-tree walk).
+        Reads the Tempo slider in the toolbar's Transport Display (no full-tree walk).
         Falls back to reading the newest Active .logicx project file if Logic
         isn't running or the transport control can't be located. Returns
         {bpm, source, approximate} where source is 'transport' or the bundle name.
@@ -225,7 +234,7 @@ def register_session_tools(mcp: FastMCP) -> None:
 
     @mcp.tool()
     def logic_get_key() -> dict:
-        """Return the current key signature from Logic Pro's transport bar (e.g. 'C', 'Am').
+        """Return the key signature shown in Logic Pro's transport bar, as Logic words it (e.g. 'C Major').
 
         Returns {key, source}.
         """

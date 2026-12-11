@@ -336,28 +336,34 @@ import executor
 from tools import session
 
 
-def test_control_bar_read_script_scopes_to_control_bar():
-    s = session._control_bar_read_script("slider", 'whose description is "Tempo"')
-    assert "set icb" in s
-    assert 'description is "Control Bar"' in s
+def test_transport_read_script_finds_transport_display():
+    s = session._transport_read_script("slider", 'whose description is "Tempo"')
+    assert 'role is "AXToolbar"' in s
+    assert 'description is "Transport Display"' in s
+    assert 'description is "Control Bar"' not in s
     assert "entire contents" not in s
 
 
 def test_tempo_script_reads_tempo_slider():
-    assert "slider" in session._TEMPO_SCRIPT
-    assert 'description is "Tempo"' in session._TEMPO_SCRIPT
-    assert "entire contents" not in session._TEMPO_SCRIPT
+    assert 'first slider of td whose description is "Tempo"' in session._TEMPO_SCRIPT
 
 
 def test_key_script_reads_key_popup():
-    assert "pop up button" in session._KEY_SCRIPT
-    assert 'description is "Key Signature"' in session._KEY_SCRIPT
-    assert "entire contents" not in session._KEY_SCRIPT
+    assert (
+        'first pop up button of td whose description is "Key Signature"'
+        in session._KEY_SCRIPT
+    )
 
 
-def test_control_bar_script_uses_tell_proc():
-    s = session._control_bar_read_script("slider", 'whose description is "Tempo"')
+def test_transport_read_script_is_background_ax_only():
+    s = session._transport_read_script("slider", 'whose description is "Tempo"')
     assert executor.TELL_PROC in s
+    assert "activate" not in s
+
+
+def test_read_and_set_share_one_transport_locator():
+    assert session._FIND_TRANSPORT_DISPLAY in session._TEMPO_SCRIPT
+    assert session._FIND_TRANSPORT_DISPLAY in session._set_tempo_script(97)
 
 
 def test_set_tempo_script_is_background_ax_only():

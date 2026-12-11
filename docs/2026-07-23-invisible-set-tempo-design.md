@@ -157,5 +157,8 @@ Wired as `logic_set_tempo(bpm: int)` in `tools/session.py`; end-to-end through
 an MCP client: 87 and 120 committed, independent read matched, frontmost
 unchanged, 19 and 401 rejected.
 
-Not fixed here: `logic_get_tempo` and `logic_get_key` still target the old
-Control Bar group and read empty on Logic 12.
+Follow-up (same day): `logic_get_tempo` and `logic_get_key` now find the
+Transport Display the same way the set does (one shared locator). Key reads as
+Logic words it in AX ("D Minor"; the display shows "Dmin"). Verified on the
+parked throwaway project: tempo 97 and 143, key C Major and D Minor, each
+matching a raw AX dump and the VD screenshot, Logic never frontmost.
